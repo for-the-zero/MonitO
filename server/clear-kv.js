@@ -1,22 +1,11 @@
-// 把 KV 重置为默认值（默认本地；加 --remote 重置远程）
+// 把 KV 重置为 default-kv.json 的内容（默认本地；加 --remote 重置远程）
 import { spawnSync } from 'node:child_process';
-import { writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { kvSchema } from './src/utils/zod-schemas.ts';
 
-const defaults = kvSchema.parse({
-    auths: {},
-    syncurrent: [],
-    syncurrent_anonymized: [],
-    activityard_common_items: [],
-    activityard_special_items: [],
-    max_syncurrent: 20,
-    max_activityard: 20,
-    ai_prompt_short: '',
-    ai_prompt_long: '',
-    ai_models: [],
-});
+const defaults = kvSchema.parse(JSON.parse(readFileSync(new URL('./default-kv.json', import.meta.url), 'utf8')));
 
 const file = join(tmpdir(), 'monito-kv-defaults.json');
 writeFileSync(

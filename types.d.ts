@@ -46,7 +46,8 @@ interface activityard_common_item{
     url: string;
     title: string;
     desc?: string;
-    time: number;  // 发布时间（无法获取则是爬取时间）,ms
+    publish_at?: number;  // ms
+    grab_at: number; // ms
     id: string; // 相对于同一个source的
     action?: string; // 对来源的行为的描述（"发布文章："/"发布视频："）
 };

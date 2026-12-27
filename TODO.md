@@ -1,7 +1,6 @@
 - server
 - - sharentry
 - - - /sharentry/diary
-- - - - 解析X
 - - - - 同步
 - - - /sharentry/forward
 - - - - spiders

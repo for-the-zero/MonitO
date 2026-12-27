@@ -6,7 +6,8 @@
         "dev": "wrangler dev",
         "deploy": "wrangler deploy",
         "typecheck": "wrangler types --env-interface CloudflareBindings && tsc --noEmit",
-        "clear-kv": "bun ./clear-kv.js"
+        "clear-kv": "bun ./clear-kv.js",
+        "test": "node --test \"test/*.test.ts\""
     },
     "dependencies": {
         "hono": "^5.0.6",

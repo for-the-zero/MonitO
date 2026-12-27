@@ -73,7 +73,8 @@ export const activityardCommonItemSchema = z.object({
     url: z.string(),
     title: z.string(),
     desc: z.string().optional(),
-    time: z.number(),
+    publish_at: z.number().optional(),
+    grab_at: z.number(),
     id: z.string(),
     action: z.string().optional(),
 });
