@@ -55,7 +55,7 @@ interface activityard_special_item{
     data: any;
 };
 
-interface kv{
+interface kv{ // 每个键均为json存储
     auths: Record<string, string>;
     syncurrent: syncurrent_upload[];
     syncurrent_anonymized: string[]; // 匹配app_id 隐去app_name和app_id
@@ -63,11 +63,19 @@ interface kv{
     activityard_special_items: activityard_special_item[];
     max_syncurrent: number; // 留存个数
     max_activityard: number; // 留存天数
+    ai_prompt_short: string;
+    ai_prompt_long: string;
+    ai_models: {
+        base_url: string;
+        key: string;
+        model: string
+    }[];
 };
 interface secret{
     ADMIN_KEY: string;
     TG_BOT: string;
 };
+type Env = CloudflareBindings & secret;
 
 // 时间统一Asia/Shanghai
 
@@ -86,4 +94,6 @@ GET      /activityard/feed.json ? sort=time(default)|source & exclude_blog=false
 GET      /activityard/rss.xml
 GET      /activityard/more (activityard_special_items)
 POST     /activityard/receive_bili (需要手机客户端爬取)(接收activityard_common_items)
+GET      /ai/short_summary ? include_activityard=false(default)|true
+POST     /ai/long
 */

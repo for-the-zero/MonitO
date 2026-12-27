@@ -55,19 +55,17 @@ Bot加入三个Channel且均有管理员权限
 ### 支持平台
 
 抓取+转发：
-- Telegram (WebHook顺便能拿我主动发图片时的file_id)
+- Telegram (WebHook顺便能拿我主动发图片时的file_id)(bot)
+- X(fxtwitter+api.sh)
+- Bilibili(public+receive+api.sh)
 
 仅转发：
 - QQ频道/空间(空友爱看)
-- 知乎
+- 知乎(jina/exa/tavily)
 
 仅抓取：
-- 个人博客rss
-- Github
-- Linux.Do
-- Milkloud
+- 个人博客rss(fetch)
+- Github(api)
+- Linux.Do(api)
+- Milkloud(oauth)
 - vibecafe
-
-待定（受限于爬虫）：
-- Bilibili（肯定要抓取）
-- X（是否转发）

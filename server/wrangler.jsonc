@@ -8,7 +8,12 @@
     },
     "kv_namespaces": [
         {
-            "binding": "KV"
+            "binding": "MONITO_KV",
+            "id": "ec6658129a234df7915c83862c2ab2b3"
         }
-    ]
+    ],
+    "triggers": {
+        // 每天 17:00 北京时间（cron 为 UTC，09:00 UTC = 17:00 CST）
+        "crons": ["0 9 * * *"]
+    }
 }
