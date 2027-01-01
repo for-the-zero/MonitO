@@ -53,6 +53,7 @@ interface activityard_common_item{
 };
 interface activityard_special_item{
     time: number;
+    source: string;
     data: any;
 };
 

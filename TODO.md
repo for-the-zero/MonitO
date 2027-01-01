@@ -2,12 +2,9 @@
 - - sharentry
 - - - /sharentry/forward
 - - - - spiders
-- - - - - linux.do
-- - - - - qq
-- - - - - tg
 - - - - - bili
 - - - - - zh
-- - - - 同步
+- - - - 整理&同步tg
 - - activityard
 - - - spiders
 - - - - - rss

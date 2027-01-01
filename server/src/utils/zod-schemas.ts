@@ -87,6 +87,7 @@ export type ActivityardCommonItemWithSource = z.infer<typeof activityardCommonIt
 
 export const activityardSpecialItemSchema = z.object({
     time: z.number(),
+    source: z.string(),
     data: z.any(),
 });
 export type ActivityardSpecialItem = z.infer<typeof activityardSpecialItemSchema>;
