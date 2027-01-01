@@ -59,8 +59,8 @@ export const sharentryForwardSchema = z.discriminatedUnion("parsed", [
         parsed: z.literal(true),
         img: z.array(z.string()).optional(),
         url: z.string(),
-        title: z.string(),
-        desc: z.string().optional(),
+        title: z.string().optional(),
+        desc: z.string(),
     }),
 ]);
 export type SharentryForward = z.infer<typeof sharentryForwardSchema>;
@@ -71,8 +71,8 @@ export type SharentryUpload = z.infer<typeof sharentryUploadSchema>;
 export const activityardCommonItemSchema = z.object({
     img: z.array(z.string()).optional(),
     url: z.string(),
-    title: z.string(),
-    desc: z.string().optional(),
+    title: z.string().optional(),
+    desc: z.string(),
     publish_at: z.number().optional(),
     grab_at: z.number(),
     id: z.string(),

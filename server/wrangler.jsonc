@@ -6,6 +6,9 @@
     "observability": {
         "enabled": true
     },
+    "vars": {
+        "TG_API_BASE": ""
+    },
     "kv_namespaces": [
         {
             "binding": "MONITO_KV",

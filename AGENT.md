@@ -41,7 +41,7 @@ Kotlin客户端，使用shizuku/无障碍+通知保活，通过通知显示日�
 
 爬取并保留近期各个个人社交媒体平台的活跃情况并进行整合且可通过api获取数据
 
-此处也包含来自sharentry的日记（仅发布到Telegram Channel的部分）（sharentry直接给activityard不用再去爬取）和转发（需要爬取，不直接给，仅计算每日个数，算入特殊项）
+此处也包含来自sharentry的日记（仅发布到Telegram Channel的部分）（sharentry直接给activityard不用再去爬取）和转发（仅计算每日个数，算入特殊项）
 
 通过Telegram Bot进行全量转发
 

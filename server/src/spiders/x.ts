@@ -1,9 +1,9 @@
 import { tg_send } from '../utils/tgbot.ts';
 import type { ActivityardCommonItem } from '../utils/zod-schemas';
 
-export type XTarget = 'diary' | 'share';
+export type XTarget = 'none' | 'diary' | 'share';
 
-type Fetched = Pick<ActivityardCommonItem, 'url' | 'title' | 'img' | 'publish_at'>;
+type Fetched = Pick<ActivityardCommonItem, 'url' | 'desc' | 'img' | 'publish_at'>;
 
 interface FxMedia { type: string; url: string; thumbnail_url?: string; }
 interface FxStatus {
@@ -52,7 +52,7 @@ async function fromFx(id: string): Promise<Fetched | null> {
     const img = chain.flatMap((t) => photos(t.media));
     return {
         url: focal.url ?? '',
-        title: chain.map((t) => t.text).join('\n\n'),
+        desc: chain.map((t) => t.text).join('\n\n'),
         ...(img.length ? { img } : {}),
         publish_at: focal.created_timestamp ? focal.created_timestamp * 1000 : undefined,
     };
@@ -67,7 +67,7 @@ async function fromApiSh(id: string, key: string): Promise<Fetched | null> {
     const img = media.map((m) => m.image_original ?? m.url).filter((u): u is string => !!u);
     return {
         url: tweet.url ?? '',
-        title: text.trim(),
+        desc: text.trim(),
         ...(img.length ? { img } : {}),
         publish_at: tweet.created_at ? Date.parse(tweet.created_at) : undefined,
     };
@@ -75,17 +75,19 @@ async function fromApiSh(id: string, key: string): Promise<Fetched | null> {
 
 export async function x_spider(env: Env, auths: Record<string, string>, url: string, target: XTarget): Promise<ActivityardCommonItem> {
     const id = url.match(STATUS_ID)?.[1];
-    const base: ActivityardCommonItem = { url, title: '', id: id ?? url, grab_at: Date.now() };
+    const base: ActivityardCommonItem = { url, desc: '', id: id ?? url, grab_at: Date.now() };
 
     const tweet = id ? await fromFx(id) ?? (auths['api.sh'] ? await fromApiSh(id, auths['api.sh']) : null) : null;
-    const text = [tweet?.title, url].filter(Boolean).join('\n\n');
+    const text = [tweet?.desc, url].filter(Boolean).join('\n\n');
 
     let img = tweet?.img;
-    try {
-        const sent = await tg_send(env, auths, target === 'diary' ? 'diary' : 'forward', text, tweet?.img ?? []);
-        if (sent.img.length) img = sent.img;
-    } catch (err) {
-        console.error('tg_send failed:', err);
+    if (target !== 'none') {
+        try {
+            const sent = await tg_send(env, auths, target === 'diary' ? 'diary' : 'forward', text, tweet?.img ?? []);
+            if (sent.img.length) img = sent.img;
+        } catch (err) {
+            console.error('tg_send failed:', err);
+        };
     };
 
     if (!tweet) return base;

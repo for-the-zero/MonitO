@@ -36,16 +36,16 @@ type sharentry_forward = {
     parsed: true;
     img?: string[]; // dataurl或直链
     url: string;
-    title: string;
-    desc?: string;
+    title?: string;
+    desc: string;
 };
 type sharentry_upload = sharentry_diary | sharentry_forward;
 
 interface activityard_common_item{
     img?: string[]; // 直链 或 /tg_img 链接
     url: string;
-    title: string;
-    desc?: string;
+    title?: string;
+    desc: string;
     publish_at?: number;  // ms
     grab_at: number; // ms
     id: string; // 相对于同一个source的

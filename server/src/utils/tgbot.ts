@@ -19,8 +19,10 @@ async function post<T>(url: string, body: FormData | Record<string, unknown>): P
     return data.result;
 };
 
+export const viaProxy = (env: Env, url: string) => env.TG_API_BASE ? `${env.TG_API_BASE}/${url}` : url;
+
 const tg = <T>(env: Env, method: string, body: FormData | Record<string, unknown>) =>
-    post<T>(`https://api.telegram.org/bot${env.TG_BOT}/${method}`, body);
+    post<T>(viaProxy(env, `https://api.telegram.org/bot${env.TG_BOT}/${method}`), body);
 
 function toBlob(src: string): Blob {
     const [meta, b64] = src.split(',');
@@ -55,10 +57,10 @@ async function sendAlbum(env: Env, chat: string, srcs: string[], caption?: strin
 async function telegraph(env: Env, text: string): Promise<string> {
     let token = await env.MONITO_KV.get('telegraph');
     if (!token) {
-        token = (await post<{ access_token: string }>('https://api.telegra.ph/createAccount', { short_name: 'monito' })).access_token;
+        token = (await post<{ access_token: string }>(viaProxy(env, 'https://api.telegra.ph/createAccount'), { short_name: 'monito' })).access_token;
         await env.MONITO_KV.put('telegraph', token);
     };
-    const page = await post<{ url: string }>('https://api.telegra.ph/createPage', {
+    const page = await post<{ url: string }>(viaProxy(env, 'https://api.telegra.ph/createPage'), {
         access_token: token,
         title: text.slice(0, 100),
         content: text.split(/\n+/).filter(Boolean).map((p) => ({ tag: 'p', children: [p] })),
