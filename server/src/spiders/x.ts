@@ -73,7 +73,7 @@ async function fromApiSh(id: string, key: string): Promise<Fetched | null> {
     };
 };
 
-export async function x_spider(env: Env, auths: Record<string, string>, url: string, target: XTarget): Promise<ActivityardCommonItem> {
+export async function x_spider(env: Env, auths: Record<string, string>, url: string, target: XTarget): Promise<{ activityard: ActivityardCommonItem; tg_msg_id: number }> {
     const id = url.match(STATUS_ID)?.[1];
     const base: ActivityardCommonItem = { url, desc: '', id: id ?? url, grab_at: Date.now() };
 
@@ -81,15 +81,17 @@ export async function x_spider(env: Env, auths: Record<string, string>, url: str
     const text = [tweet?.desc, url].filter(Boolean).join('\n\n');
 
     let img = tweet?.img;
+    let tg_msg_id = -1;
     if (target !== 'none') {
         try {
             const sent = await tg_send(env, auths, target === 'diary' ? 'diary' : 'forward', text, tweet?.img ?? []);
             if (sent.img.length) img = sent.img;
+            tg_msg_id = sent.message_id;
         } catch (err) {
             console.error('tg_send failed:', err);
         };
     };
 
-    if (!tweet) return base;
-    return { ...base, ...tweet, url: tweet.url || url, ...(img?.length ? { img } : {}) };
+    const activityard = !tweet ? base : { ...base, ...tweet, url: tweet.url || url, ...(img?.length ? { img } : {}) };
+    return { activityard, tg_msg_id };
 }

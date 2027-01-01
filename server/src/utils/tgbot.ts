@@ -19,7 +19,7 @@ async function post<T>(url: string, body: FormData | Record<string, unknown>): P
     return data.result;
 };
 
-export const viaProxy = (env: Env, url: string) => env.TG_API_BASE ? `${env.TG_API_BASE}/${url}` : url;
+export const viaProxy = (env: Env, url: string) => env.API_PROXY_BASE ? `${env.API_PROXY_BASE}/${url}` : url;
 
 const tg = <T>(env: Env, method: string, body: FormData | Record<string, unknown>) =>
     post<T>(viaProxy(env, `https://api.telegram.org/bot${env.TG_BOT}/${method}`), body);

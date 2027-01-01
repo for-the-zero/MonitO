@@ -7,7 +7,7 @@
         "enabled": true
     },
     "vars": {
-        "TG_API_BASE": ""
+        "API_PROXY_BASE": ""
     },
     "kv_namespaces": [
         {

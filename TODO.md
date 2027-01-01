@@ -1,7 +1,5 @@
 - server
 - - sharentry
-- - - /sharentry/diary
-- - - - bsky
 - - - /sharentry/forward
 - - - - spiders
 - - - - - linux.do

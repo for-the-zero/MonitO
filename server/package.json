@@ -4,7 +4,7 @@
     "type": "module",
     "scripts": {
         "dev": "bun dev.ts",
-        "dev:tg-proxy": "bun dev-tg-proxy.ts",
+        "dev:proxy": "bun dev-server-proxy.ts",
         "deploy": "wrangler deploy",
         "typecheck": "wrangler types --env-interface CloudflareBindings && tsc --noEmit",
         "clear-kv": "bun ./clear-kv.js",
