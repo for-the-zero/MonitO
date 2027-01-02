@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { zValidator } from '@hono/zod-validator';
 import { syncurrentUploadSchema } from './utils/zod-schemas';
 
 export const syncurrent = new Hono<{ Bindings: Env }>();
@@ -28,17 +29,22 @@ syncurrent.get('/get', async (c) => {
     return c.json(out);
 });
 
-syncurrent.post('/upload', async (c) => {
-    const parsed = syncurrentUploadSchema.safeParse(await c.req.json().catch(() => undefined));
-    if (!parsed.success) return c.json({ error: parsed.error.issues }, 400);
-    const kv = c.env.MONITO_KV;
-    const [list, max] = await Promise.all([
-        kv.get<syncurrent_upload[]>('syncurrent', 'json'),
-        kv.get<number>('max_syncurrent', 'json'),
-    ]);
-    const next = [...(list ?? []), parsed.data]
-        .sort((a, b) => a.time - b.time)
-        .slice(-(max ?? 100));
-    await kv.put('syncurrent', JSON.stringify(next));
-    return c.json({ ok: true, size: next.length });
-});
+syncurrent.post(
+    '/upload',
+    zValidator('json', syncurrentUploadSchema, (r, c) => {
+        if (!r.success) return c.json({ error: r.error.issues }, 400);
+    }),
+    async (c) => {
+        const data = c.req.valid('json');
+        const kv = c.env.MONITO_KV;
+        const [list, max] = await Promise.all([
+            kv.get<syncurrent_upload[]>('syncurrent', 'json'),
+            kv.get<number>('max_syncurrent', 'json'),
+        ]);
+        const next = [...(list ?? []), data]
+            .sort((a, b) => a.time - b.time)
+            .slice(-(max ?? 100));
+        await kv.put('syncurrent', JSON.stringify(next));
+        return c.json({ ok: true, size: next.length });
+    }
+);

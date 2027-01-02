@@ -2,7 +2,6 @@
 - - sharentry
 - - - /sharentry/forward
 - - - - spiders
-- - - - - bili
 - - - - - zh
 - - - - 整理&同步tg
 - - activityard
@@ -11,6 +10,7 @@
 - - - - - github
 - - - - - milkloud
 - - - - - vibecafe
+- - - - - bili receive
 - - - 爬取调度
 - - - api
 - - ai
