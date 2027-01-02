@@ -126,7 +126,7 @@ export async function bili_videtail_spider(env: Env, auths: Record<string, strin
     const text = info ? [`<b>${esc(info.title)}</b>`, info.desc ? esc(info.desc) : "", url].filter(Boolean).join("\n\n") : url;
     let img: string[] = [];
     try {
-        img = (await tg_send(env, auths, "activity", text, info?.cover ? [info.cover] : [], info ? "HTML" : undefined)).img;
+        img = (await tg_send(env, auths, "forward", text, info?.cover ? [info.cover] : [], info ? "HTML" : undefined)).img;
     } catch (err) {
         console.error("tg_send failed:", err);
     };

@@ -1,8 +1,6 @@
 - server
 - - sharentry
 - - - /sharentry/forward
-- - - - spiders
-- - - - - zh
 - - - - 整理&同步tg
 - - activityard
 - - - spiders

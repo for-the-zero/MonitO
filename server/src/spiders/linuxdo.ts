@@ -1,5 +1,5 @@
 import { decode } from 'html-entities';
-import { viaProxy } from '../utils/tgbot.ts';
+import { viaProxy, tg_send } from '../utils/tgbot.ts';
 import type { ActivityardCommonItem } from '../utils/zod-schemas.ts';
 
 interface LdAction {
@@ -73,27 +73,35 @@ export async function ld_activty(env: Env, auths: Record<string, string>): Promi
 export async function ld_spider(env: Env, auths: Record<string, string>, id: string | number): Promise<ActivityardCommonItem> {
     const sid = encodeURIComponent(String(id));
     const base: ActivityardCommonItem = { url: `${ld_origin}/t/${sid}`, desc: '', id: String(id), grab_at: Date.now() };
+    let item = base;
     try {
         const res = await fetch(
             viaProxy(env, `${ld_origin}/t/${sid}.json`),
             { headers: { accept: 'application/json' } },
         );
-        if (!res.ok) return base;
-        const topic = await res.json() as LdTopic;
-        const posts = topic.post_stream?.posts ?? [];
-        const main = posts.find((p) => p.post_number === 1)
-            ?? (posts[0]?.post_number == null ? posts[0] : undefined);
-        if (!topic.title && !main) return base;
-        const publish_at = Date.parse(main?.created_at || topic.created_at || '');
-        return {
-            ...base,
-            url: topic.slug ? `${ld_origin}/t/${topic.slug}/${topic.id ?? id}` : base.url,
-            ...(topic.title ? { title: decode(topic.title) } : {}),
-            desc: main?.raw?.trim() || stripHtml(main?.cooked ?? ''),
-            ...(Number.isFinite(publish_at) ? { publish_at } : {}),
-            grab_at: Date.now(),
+        if (res.ok) {
+            const topic = await res.json() as LdTopic;
+            const posts = topic.post_stream?.posts ?? [];
+            const main = posts.find((p) => p.post_number === 1)
+                ?? (posts[0]?.post_number == null ? posts[0] : undefined);
+            if (topic.title || main) {
+                const publish_at = Date.parse(main?.created_at || topic.created_at || '');
+                item = {
+                    ...base,
+                    url: topic.slug ? `${ld_origin}/t/${topic.slug}/${topic.id ?? id}` : base.url,
+                    ...(topic.title ? { title: decode(topic.title) } : {}),
+                    desc: main?.raw?.trim() || stripHtml(main?.cooked ?? ''),
+                    ...(Number.isFinite(publish_at) ? { publish_at } : {}),
+                    grab_at: Date.now(),
+                };
+            };
         };
-    } catch {
-        return base;
+    } catch {};
+    const text = [item.title, item.desc, item.url].filter(Boolean).join('\n\n');
+    try {
+        await tg_send(env, auths, 'forward', text);
+    } catch (err) {
+        console.error('tg_send failed:', err);
     };
+    return item;
 };
