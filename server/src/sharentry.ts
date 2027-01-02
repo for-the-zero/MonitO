@@ -1,9 +1,13 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
-import { sharentryDiarySchema, type ActivityardCommonItem, type ActivityardCommonItemWithSource } from './utils/zod-schemas.ts';
+import { sharentryDiarySchema, sharentryForwardSchema, type ActivityardCommonItem, type ActivityardCommonItemWithSource } from './utils/zod-schemas.ts';
 import { tg_send } from './utils/tgbot.ts';
 import { bsky_send } from './utils/send2.ts';
-import { x_spider } from './spiders/x.ts';
+import { expandTco, x_spider } from './spiders/x.ts';
+import { bili_videtail_spider } from './spiders/bili.ts';
+import { ld_spider } from './spiders/linuxdo.ts';
+import { qq_kyak_spider, qq_pd_spider } from './spiders/qq.ts';
+import { zhihu_spider } from './spiders/zhihu.ts';
 
 export const sharentry = new Hono<{ Bindings: Env }>();
 
@@ -77,6 +81,50 @@ sharentry.post(
     }
 );
 
-sharentry.post('/forward', (c) => {
-    return c.text('TODO:', 501);
-});
+const hostOf = (url: string) => {
+    try {
+        const parsed = new URL(url);
+        return /^https?:$/.test(parsed.protocol) ? parsed.hostname.toLowerCase() : '';
+    } catch { return ''; };
+};
+const forwardText = (title: string | undefined, desc: string, url: string) => [title, desc, url].filter(Boolean).join('\n\n');
+sharentry.post(
+    '/forward',
+    zValidator('json', sharentryForwardSchema, (r, c) => {
+        if (!r.success) return c.json({ error: r.error.issues }, 400);
+    }),
+    async (c) => {
+        const req = c.req.valid('json');
+        try {
+            const auths = (await c.env.MONITO_KV.get('auths', 'json') as Record<string, string> | null) ?? {};
+            if (req.parsed) {
+                await tg_send(c.env, auths, 'forward', forwardText(req.title, req.desc, req.url), req.img ?? []);
+                return c.json({ ok: true });
+            };
+            const url = await expandTco(req.url.trim());
+            const host = hostOf(url);
+            if (/(^|\.)(bilibili\.com|b23\.tv|bili2233\.cn)$/.test(host) || /^BV[0-9A-Za-z]{10}$/.test(url)) {
+                await bili_videtail_spider(c.env, auths, url);
+            } else if (host === 'qzone.qq.com' || host.endsWith('.qzone.qq.com')) {
+                await qq_kyak_spider(c.env, auths, url);
+            } else if (host === 'pd.qq.com') {
+                await qq_pd_spider(c.env, auths, url);
+            } else if (host === 'x.com' || host === 'twitter.com' || host.endsWith('.x.com') || host.endsWith('.twitter.com')) {
+                await x_spider(c.env, auths, url, 'forward');
+            } else if (host === 'zhihu.com' || host.endsWith('.zhihu.com')) {
+                await zhihu_spider(c.env, auths, url);
+            } else if (host === 'linux.do' || host.endsWith('.linux.do')) {
+                const topic = new URL(url).pathname.match(/^\/t\/(?:(\d+)|[^/]+\/(\d+))(?:\/|$)/);
+                const id = topic?.[1] ?? topic?.[2];
+                if (id) await ld_spider(c.env, auths, id);
+                else await tg_send(c.env, auths, 'forward', url);
+            } else {
+                await tg_send(c.env, auths, 'forward', url === req.url.trim() ? req.url : url);
+            };
+            return c.json({ ok: true });
+        } catch (err) {
+            console.error('sharentry forward failed:', err);
+            return c.json({ ok: false });
+        };
+    }
+);

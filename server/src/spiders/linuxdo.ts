@@ -77,7 +77,7 @@ export async function ld_spider(env: Env, auths: Record<string, string>, id: str
     try {
         const res = await fetch(
             viaProxy(env, `${ld_origin}/t/${sid}.json`),
-            { headers: { accept: 'application/json' } },
+            { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15_000) },
         );
         if (res.ok) {
             const topic = await res.json() as LdTopic;
@@ -98,10 +98,6 @@ export async function ld_spider(env: Env, auths: Record<string, string>, id: str
         };
     } catch {};
     const text = [item.title, item.desc, item.url].filter(Boolean).join('\n\n');
-    try {
-        await tg_send(env, auths, 'forward', text);
-    } catch (err) {
-        console.error('tg_send failed:', err);
-    };
+    await tg_send(env, auths, 'forward', text);
     return item;
 };

@@ -53,12 +53,16 @@ export async function bili_videtail_spider(env: Env, auths: Record<string, strin
     let p = input.match(/[?&]p=(\d+)/)?.[1];
     let bvid = input.match(bv)?.[0];
     let av: string | undefined;
-    if (!bvid && /(?:b23\.tv|bili2233\.cn)/.test(input)) {
-        const raw = input.match(/(?:https?:\/\/)?(?:b23\.tv|bili2233\.cn)\/[\w-]+/)?.[0];
-        const short = raw ? (raw.startsWith("http") ? raw : `https://${raw}`) : undefined;
+    if (!bvid && /(?:b23\.tv|bili2233\.cn)/i.test(input)) {
+        const raw = input.match(/(?:https?:\/\/)?(?:b23\.tv|bili2233\.cn)\/[\w-]+/i)?.[0];
+        const short = raw ? (/^https?:/i.test(raw) ? raw : `https://${raw}`) : undefined;
         const get = (redirect: "manual" | "follow") => short
             ? fetch(short, { redirect, headers: HEADERS, signal: AbortSignal.timeout(10_000) })
-                .then((r) => redirect === "manual" ? r.headers.get("location") ?? "" : r.url).catch(() => "")
+                .then(async (r) => {
+                    const loc = redirect === "manual" ? r.headers.get("location") ?? "" : r.url;
+                    await r.body?.cancel();
+                    return loc;
+                }).catch(() => "")
             : Promise.resolve("");
         let loc = await get("manual");
         bvid = loc.match(bv)?.[0];
@@ -83,7 +87,7 @@ export async function bili_videtail_spider(env: Env, auths: Record<string, strin
         if (!key) {
             const nav = await getJson<{ data?: { wbi_img?: { img_url: string; sub_url: string } } }>("https://api.bilibili.com/x/web-interface/nav", HEADERS);
             const img = nav?.data?.wbi_img;
-            const raw = [img?.img_url, img?.sub_url].map((u) => (u ?? "").split("/").pop()?.split(".")[0] ?? "").join("");
+            const raw = [img?.img_url, img?.sub_url].map((u) => (typeof u === "string" ? u : "").split("/").pop()?.split(".")[0] ?? "").join("");
             key = MIXIN_TAB.map((i) => raw[i] ?? "").join("").slice(0, 32);
             if (key.length === 32) wbiKey = { day, key };
         };
@@ -98,13 +102,13 @@ export async function bili_videtail_spider(env: Env, auths: Record<string, strin
         for (const url of urls) {
             const res = await getJson<{ code?: number; data?: ViewData }>(url, HEADERS);
             const d = res?.data;
-            if (res?.code !== 0 || !d?.bvid) {
+            if (res?.code !== 0 || typeof d?.bvid !== "string" || typeof d.title !== "string") {
                 if (url.includes("/wbi/view") && res && (res.code === -352 || res.code === -412 || (res.code === 0 && !d?.bvid))) wbiKey = null;
                 continue;
             }
             info = {
-                id: d.bvid, url: `https://www.bilibili.com/video/${d.bvid}${pArg}`, title: d.title, desc: d.desc ?? "",
-                cover: d.pic, publish_at: d.pubdate ? d.pubdate * 1000 : undefined,
+                id: d.bvid, url: `https://www.bilibili.com/video/${d.bvid}${pArg}`, title: d.title, desc: typeof d.desc === "string" ? d.desc : "",
+                cover: typeof d.pic === "string" ? d.pic : undefined, publish_at: d.pubdate ? d.pubdate * 1000 : undefined,
             };
             break;
         };
@@ -112,11 +116,19 @@ export async function bili_videtail_spider(env: Env, auths: Record<string, strin
     if (!info && auths["api.sh"] && (query || /bilibili\.com|b23\.tv|bili2233\.cn/i.test(input))) {
         const q = query || `url=${encodeURIComponent(input)}`;
         const v = await getJson<ApiShVideo>(`https://api.api.sh/bilibili/v1/video?${q}`, { ...HEADERS, "x-api-key": auths["api.sh"] });
-        if (v?.title) {
+        if (typeof v?.title === "string" && v.title) {
+            const apiBvid = typeof v.bvid === "string" && v.bvid ? v.bvid : undefined;
+            let apiUrl: string | undefined;
+            if (typeof v.url === "string") {
+                try {
+                    const u = new URL(v.url);
+                    if (/^https?:$/i.test(u.protocol) && /(?:^|\.)(?:bilibili\.com|b23\.tv|bili2233\.cn)$/i.test(u.hostname)) apiUrl = u.href;
+                } catch { };
+            };
             info = {
-                id: v.bvid ?? bvid ?? (av ? `av${av}` : input),
-                url: v.bvid ? `https://www.bilibili.com/video/${v.bvid}${pArg}` : v.url ?? fallbackUrl,
-                title: v.title, desc: v.description ?? "", cover: v.cover,
+                id: apiBvid ?? bvid ?? (av ? `av${av}` : input),
+                url: apiBvid ? `https://www.bilibili.com/video/${apiBvid}${pArg}` : apiUrl ?? fallbackUrl,
+                title: v.title, desc: typeof v.description === "string" ? v.description : "", cover: typeof v.cover === "string" ? v.cover : undefined,
                 publish_at: v.published_at ? Date.parse(v.published_at) : undefined,
             };
         };
@@ -124,12 +136,7 @@ export async function bili_videtail_spider(env: Env, auths: Record<string, strin
 
     const url = info?.url ?? fallbackUrl;
     const text = info ? [`<b>${esc(info.title)}</b>`, info.desc ? esc(info.desc) : "", url].filter(Boolean).join("\n\n") : url;
-    let img: string[] = [];
-    try {
-        img = (await tg_send(env, auths, "forward", text, info?.cover ? [info.cover] : [], info ? "HTML" : undefined)).img;
-    } catch (err) {
-        console.error("tg_send failed:", err);
-    };
+    let img = (await tg_send(env, auths, "forward", text, info?.cover ? [info.cover] : [], info ? "HTML" : undefined)).img;
     if (!img.length && info?.cover) img = [info.cover];
     return {
         id: info?.id ?? bvid ?? (av ? `av${av}` : input),

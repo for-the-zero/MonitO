@@ -1,4 +1,6 @@
+import { Buffer } from "node:buffer";
 import type { ActivityardCommonItem } from "../utils/zod-schemas.ts";
+import { tg_send } from "../utils/tgbot.ts";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 type Dict = Record<string, unknown>;
@@ -265,23 +267,58 @@ async function fetchHtml(url: string): Promise<string | null> {
         return null;
     };
 };
-export async function qq_kyak_spider(env: Env, url: string): Promise<ActivityardCommonItem[]> {
-    const html = await fetchHtml(url);
-    if (html === null) return [];
+async function qzoneImage(src: string): Promise<string | null> {
     try {
-        const item = parseQzoneHtml(html, url);
-        return item ? [item] : [];
-    } catch {
-        return [];
-    };
+        if (new URL(src).hostname.toLowerCase() !== "m.qpic.cn") return src;
+        const res = await fetch(src, { headers: { Referer: "https://h5.qzone.qq.com/" }, signal: AbortSignal.timeout(15000) });
+        const mime = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+        if (!res.ok || !mime.startsWith("image/") || mime === "image/svg+xml" || !res.body) {
+            await res.body?.cancel();
+            return null;
+        };
+        const reader = res.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let size = 0;
+        try {
+            for (;;) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                size += value.length;
+                if (size > 8 * 1024 * 1024) { await reader.cancel(); return null; };
+                chunks.push(value);
+            };
+        } finally { reader.releaseLock(); };
+        return size ? `data:${mime};base64,${Buffer.concat(chunks).toString("base64")}` : null;
+    } catch { return null; };
 };
-export async function qq_pd_spider(env: Env, url: string): Promise<ActivityardCommonItem[]> {
-    const html = await fetchHtml(url);
-    if (html === null) return [];
-    try {
-        const item = parseChannelHtml(html, url);
-        return item ? [item] : [];
-    } catch {
-        return [];
+async function forwardItem(env: Env, auths: Record<string, string>, item: ActivityardCommonItem) {
+    const text = [item.title, item.desc === item.title ? "" : item.desc, item.url].filter(Boolean).join("\n\n");
+    const img: string[] = [];
+    for (const src of item.img ?? []) {
+        const image = await qzoneImage(src);
+        if (image) img.push(image);
     };
+    const sent = await tg_send(env, auths, "forward", text, img);
+    if (sent.img.length) item.img = sent.img;
+    else delete item.img;
+};
+export async function qq_kyak_spider(env: Env, auths: Record<string, string>, url: string): Promise<ActivityardCommonItem> {
+    const html = await fetchHtml(url);
+    let item: ActivityardCommonItem | null = null;
+    try {
+        if (html !== null) item = parseQzoneHtml(html, url);
+    } catch {};
+    item ??= { url, desc: "", id: url, grab_at: Date.now() };
+    await forwardItem(env, auths, item);
+    return item;
+};
+export async function qq_pd_spider(env: Env, auths: Record<string, string>, url: string): Promise<ActivityardCommonItem> {
+    const html = await fetchHtml(url);
+    let item: ActivityardCommonItem | null = null;
+    try {
+        if (html !== null) item = parseChannelHtml(html, url);
+    } catch {};
+    item ??= { url, desc: "", id: url, grab_at: Date.now() };
+    await forwardItem(env, auths, item);
+    return item;
 };

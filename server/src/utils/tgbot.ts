@@ -386,17 +386,27 @@ async function sendImages(env: Env, chat: string, imgs: string[], caption?: stri
         let take = Math.min(ALBUM_MAX, left);
         if (left > ALBUM_MAX && left - take === 1) take--;
         const part = imgs.slice(idx, idx + take);
-        const partMsgs = take === 1
-            ? await sendPhoto(env, chat, part[0], idx === 0 ? caption : undefined, idx === 0 ? parseMode : undefined, lastId)
-            : await sendAlbum(env, chat, part, idx === 0 ? caption : undefined, idx === 0 ? parseMode : undefined, lastId);
-        msgs.push(...partMsgs);
-        lastId = partMsgs.at(-1)?.message_id ?? lastId;
+        let received = false;
+        try {
+            const partMsgs = take === 1
+                ? await sendPhoto(env, chat, part[0], idx === 0 ? caption : undefined, idx === 0 ? parseMode : undefined, lastId)
+                : await sendAlbum(env, chat, part, idx === 0 ? caption : undefined, idx === 0 ? parseMode : undefined, lastId);
+            received = true;
+            tgResult(partMsgs);
+            if (partMsgs.length !== part.length) throw new Error('incomplete Telegram album result');
+            msgs.push(...partMsgs);
+            lastId = partMsgs.at(-1)?.message_id ?? lastId;
+        } catch (err) {
+            if (msgs.length || received) throw Object.assign(new Error('image batch failed after partial send', { cause: err }), { partialSend: true });
+            throw err;
+        };
         idx += take;
     };
     return { msgs, lastId };
 };
 
 function tgResult(msgs: TgMessage[]) {
+    if (!msgs.length || msgs.some((msg) => !Number.isInteger(msg?.message_id) || msg.message_id <= 0)) throw new Error('invalid Telegram message result');
     const links = msgs
         .map((msg) => msg.photo?.at(-1)?.file_id)
         .filter((id): id is string => !!id)
@@ -419,6 +429,7 @@ async function sendRichNormal(env: Env, chat: string, html: string, imgs: string
         msgs.push(...result.msgs);
         lastId = result.lastId;
     } catch (err) {
+        if ((err as { partialSend?: boolean })?.partialSend) throw err;
         console.error('send images failed:', err);
         if (!html) throw err;
         const fallbackChunks = splitTelegramHtml(html, NORMAL_MAX);
@@ -447,16 +458,17 @@ export async function tg_send(env: Env, auths: Record<string, string>, kind: TgK
         const images = img.length ? img : text.doc.images;
         const fullHtml = renderTelegramHtml(text.doc, { title: text.title, sourceUrl: text.sourceUrl });
         if (telegramHtmlVisibleLength(fullHtml) > NORMAL_MAX) {
+            let url: string;
             try {
-                const url = await telegraphRich(env, auths, text, images);
-                const msg = await sendText(env, chat, url);
-                return tgResult([msg]);
+                url = await telegraphRich(env, auths, text, images);
             } catch (err) {
                 console.error('telegraph failed:', err);
                 const suffix = '\n\n…';
                 const body = truncateTelegramHtml(fullHtml, Math.max(0, NORMAL_MAX - suffix.length)) + suffix;
                 return await sendRichNormal(env, chat, body, images);
             };
+            const inline = images.filter((src) => /^data:/i.test(src));
+            return inline.length ? await sendRichNormal(env, chat, url, inline) : tgResult([await sendText(env, chat, url)]);
         };
         return await sendRichNormal(env, chat, fullHtml, images);
     };
@@ -469,7 +481,7 @@ export async function tg_send(env: Env, auths: Record<string, string>, kind: TgK
     if (plain.length > limit) {
         try {
             body = await telegraph(env, auths, plain, img);
-            sendImg = [];
+            sendImg = img.filter((src) => /^data:/i.test(src));
             mode = undefined;
         } catch (err) {
             console.error('telegraph failed:', err);
@@ -495,7 +507,7 @@ export async function tg_send(env: Env, auths: Record<string, string>, kind: TgK
             msgs = result.msgs;
         };
     } catch (err) {
-        if (!sendImg.length) throw err;
+        if (!sendImg.length || (err as { partialSend?: boolean })?.partialSend) throw err;
         console.error('send images failed:', err);
         msgs = [await sendText(env, chat, body, mode)];
     };

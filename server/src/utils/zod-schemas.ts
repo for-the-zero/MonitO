@@ -53,7 +53,7 @@ export type SharentryDiary = z.infer<typeof sharentryDiarySchema>;
 export const sharentryForwardSchema = z.discriminatedUnion("parsed", [
     z.object({
         parsed: z.literal(false),
-        url: z.string(),
+        url: z.string().refine((s) => s.trim().length > 0, ""),
     }),
     z.object({
         parsed: z.literal(true),
@@ -61,7 +61,7 @@ export const sharentryForwardSchema = z.discriminatedUnion("parsed", [
         url: z.string(),
         title: z.string().optional(),
         desc: z.string(),
-    }),
+    }).refine((r) => [r.url, r.title, r.desc].some((s) => s?.trim()) || !!r.img?.length, ""),
 ]);
 export type SharentryForward = z.infer<typeof sharentryForwardSchema>;
 

@@ -552,7 +552,7 @@ export async function zhihu_spider(env: Env, auths: Record<string, string>, url:
     const text = [info?.title, info?.desc, finalUrl].filter(Boolean).join("\n\n");
     const rawImg = (info?.img ?? []).slice(0, 10);
     let img = rawImg;
-    try {
+    {
         const proxyImage = (u: string) => /^https?:\/\//i.test(u) ? `https://wsrv.nl/?url=${encodeURIComponent(u)}` : u;
         const sendImg = text.length > tgLimit(rawImg.length)
             ? rawImg.map(proxyImage)
@@ -563,8 +563,6 @@ export async function zhihu_spider(env: Env, auths: Record<string, string>, url:
             sourceUrl: finalUrl,
         }, sendImg);
         if (sent.img.length) img = sent.img;
-    } catch (err) {
-        console.error("tg_send failed:", err);
     };
 
     return {
